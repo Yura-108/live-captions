@@ -1,0 +1,4 @@
+faster-whisper==1.2.1
+ctranslate2==4.8.2
+PyAudioWPatch==0.2.12.9
+numpy

@@ -1,0 +1,31 @@
+{
+  "language": "ru",
+  "device": "auto",
+  "model_gpu": "large-v3-turbo",
+  "model_cpu": "base",
+  "beam_size_gpu": 3,
+  "beam_size_cpu": 1,
+  "step_seconds_gpu": 0.5,
+  "step_seconds_cpu": 1.0,
+  "cpu_threads": 0,
+  "max_buffer_seconds": 15,
+  "loopback_device": "",
+
+  "overlay": {
+    "font_family": "Segoe UI",
+    "font_size": 30,
+    "bold": true,
+    "text_color": "#FFFFFF",
+    "partial_color": "#D8D8D8",
+    "outline_color": "#000000",
+    "outline_width": 2,
+    "background": "none",
+    "box_color": "#101010",
+    "window_alpha": 1.0,
+    "position": "bottom",
+    "margin": 90,
+    "width_percent": 80,
+    "max_lines": 2,
+    "hide_after_seconds": 4
+  }
+}

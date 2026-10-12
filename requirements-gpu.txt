@@ -1,0 +1,3 @@
+# Библиотеки CUDA 12 для работы на видеокарте NVIDIA (~1 ГБ).
+nvidia-cublas-cu12==12.*
+nvidia-cudnn-cu12==9.*
