@@ -1,0 +1,16 @@
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+rem Перетащите на этот файл фильм, несколько фильмов или папку — рядом появятся .srt
+if not exist .venv\Scripts\python.exe (
+    echo Окружение не установлено. Сначала запустите setup.bat.
+    pause
+    exit /b 1
+)
+if "%~1"=="" (
+    echo Перетащите видеофайл или папку на srt.bat, либо: srt.bat "D:\Фильмы\фильм.mkv"
+    pause
+    exit /b 1
+)
+.venv\Scripts\python.exe main.py --srt %*
+pause

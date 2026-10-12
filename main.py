@@ -4,6 +4,7 @@
     python main.py --file test.wav  — прогнать WAV-файл (для отладки, без звука)
     python main.py --list-devices   — показать устройства вывода
     python main.py --no-overlay     — только текст в консоли
+    python main.py --srt фильм.mkv  — сделать фильм.ru.srt заранее (можно несколько файлов или папку)
 """
 import argparse
 import ctypes
@@ -18,6 +19,37 @@ from audio import FileSource, LoopbackCapture
 
 CONFIG_PATH = Path(__file__).with_name("config.json")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+MEDIA_EXTENSIONS = {".mkv", ".mp4", ".avi", ".mov", ".m4v", ".webm", ".wmv", ".ts", ".flv",
+                    ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac"}
+
+
+def _media_files(paths):
+    for p in map(Path, paths):
+        if p.is_dir():
+            yield from sorted(f for f in p.rglob("*") if f.suffix.lower() in MEDIA_EXTENSIONS)
+        elif p.exists():
+            yield p
+        else:
+            print(f"Файл не найден: {p}")
+
+
+def make_srt(cfg, args):
+    from asr import load_model
+    from srt import transcribe_file
+
+    files = list(_media_files(args.srt))
+    if not files:
+        return
+    model, device = load_model(cfg, model_gpu=args.model or cfg["model_srt_gpu"],
+                               model_cpu=args.model or cfg["model_srt_cpu"])
+    print(f"Модель готова, устройство: {device.upper()}")
+    for n, path in enumerate(files, start=1):
+        print(f"\n[{n}/{len(files)}] {path.name}")
+        try:
+            transcribe_file(model, device, cfg, path, track=args.track, overwrite=args.overwrite)
+        except Exception as e:  # noqa: BLE001 — один битый файл не должен останавливать остальные
+            print(f"\nОшибка: {e}")
 
 
 def load_config():
@@ -35,6 +67,9 @@ def main():
     parser.add_argument("--model", help="переопределить модель (например small, medium, large-v3-turbo)")
     parser.add_argument("--list-devices", action="store_true")
     parser.add_argument("--no-overlay", action="store_true")
+    parser.add_argument("--srt", nargs="+", metavar="ФАЙЛ", help="создать .srt для видео/аудио файлов или папок")
+    parser.add_argument("--track", type=int, help="номер звуковой дорожки для --srt")
+    parser.add_argument("--overwrite", action="store_true", help="пересоздать уже существующие .srt")
     args = parser.parse_args()
 
     sys.stdout.reconfigure(encoding="utf-8")
@@ -46,6 +81,9 @@ def main():
     cfg = load_config()
     if args.device:
         cfg["device"] = args.device
+    if args.srt:
+        make_srt(cfg, args)
+        return
     if args.model:
         cfg["model_gpu"] = cfg["model_cpu"] = args.model
 

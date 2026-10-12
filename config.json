@@ -11,6 +11,11 @@
   "max_buffer_seconds": 15,
   "loopback_device": "",
 
+  "model_srt_gpu": "large-v3-turbo",
+  "model_srt_cpu": "small",
+  "srt_batch_size_gpu": 8,
+  "srt_batch_size_cpu": 4,
+
   "overlay": {
     "font_family": "Segoe UI",
     "font_size": 30,

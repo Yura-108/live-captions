@@ -55,7 +55,9 @@ def _missing_cuda_dlls():
     return missing
 
 
-def load_model(cfg, log=print):
+def load_model(cfg, log=print, model_gpu=None, model_cpu=None):
+    model_gpu = model_gpu or cfg["model_gpu"]
+    model_cpu = model_cpu or cfg["model_cpu"]
     want = cfg["device"]
     if want in ("auto", "cuda"):
         reason = None
@@ -65,8 +67,8 @@ def load_model(cfg, log=print):
             reason = "не хватает библиотек CUDA: " + ", ".join(missing) + " (см. setup-gpu.bat)"
         if reason is None:
             try:
-                log(f"Загружаю {cfg['model_gpu']} на видеокарту...")
-                model = WhisperModel(cfg["model_gpu"], device="cuda", compute_type="float16")
+                log(f"Загружаю {model_gpu} на видеокарту...")
+                model = WhisperModel(model_gpu, device="cuda", compute_type="float16")
                 list(model.transcribe(np.zeros(SAMPLE_RATE, np.float32), language=cfg["language"] or None)[0])
                 return model, "cuda"
             except Exception as e:  # noqa: BLE001
@@ -74,8 +76,8 @@ def load_model(cfg, log=print):
         if want == "cuda":
             raise RuntimeError(reason)
         log(f"GPU недоступен ({reason}) — переключаюсь на процессор.")
-    log(f"Загружаю {cfg['model_cpu']} на процессор...")
-    model = WhisperModel(cfg["model_cpu"], device="cpu", compute_type="int8", cpu_threads=cfg["cpu_threads"])
+    log(f"Загружаю {model_cpu} на процессор...")
+    model = WhisperModel(model_cpu, device="cpu", compute_type="int8", cpu_threads=cfg["cpu_threads"])
     return model, "cpu"
 
 
