@@ -2,6 +2,7 @@
 import sys
 import time
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import av
 import numpy as np
@@ -122,6 +123,20 @@ def write_srt(cues, path):
             f.write(f"{n}\n{_ts(start)} --> {_ts(end)}\n{text}\n\n")
 
 
+def write_srt_atomic(cues, destination, overwrite):
+    with NamedTemporaryFile(dir=destination.parent, suffix=".srt.tmp", delete=False) as temp:
+        temporary_path = Path(temp.name)
+    try:
+        write_srt(cues, temporary_path)
+        if overwrite:
+            temporary_path.replace(destination)
+        else:
+            # В Windows rename откажется заменять файл, появившийся во время обработки.
+            temporary_path.rename(destination)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def transcribe_file(model, device, cfg, path, track=None, out_path=None, overwrite=False, log=print):
     path = Path(path)
     lang = cfg["language"] or None
@@ -133,7 +148,7 @@ def transcribe_file(model, device, cfg, path, track=None, out_path=None, overwri
     t0 = time.monotonic()
     words, duration = recognize_file(model, device, cfg, path, track, log)
     cues = build_cues(words)
-    write_srt(cues, out_path)
+    write_srt_atomic(cues, out_path, overwrite)
     took = time.monotonic() - t0
     log(f"Готово: {out_path} — {len(cues)} субтитров, {duration / 60:.1f} мин видео за {took / 60:.1f} мин")
     return out_path

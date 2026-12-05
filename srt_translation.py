@@ -6,10 +6,10 @@ import re
 import textwrap
 import time
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryFile
+from tempfile import TemporaryFile
 
 from asr import load_model
-from srt import LINE_CHARS, MAX_CUE_SECONDS, MAX_LINES, _progress, recognize_file, write_srt
+from srt import LINE_CHARS, MAX_CUE_SECONDS, MAX_LINES, _progress, recognize_file, write_srt_atomic
 from translation import translate, translation_server
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -105,52 +105,23 @@ def translate_cues(endpoint, phrases, target, duration):
     return cues
 
 
-def save_translation(cues, destination, overwrite):
-    with NamedTemporaryFile(dir=destination.parent, suffix=".srt.tmp", delete=False) as temp:
-        temporary_path = Path(temp.name)
-    try:
-        write_srt(cues, temporary_path)
-        if overwrite:
-            temporary_path.replace(destination)
-        else:
-            # В Windows rename откажется заменять файл, появившийся во время перевода.
-            temporary_path.rename(destination)
-    finally:
-        temporary_path.unlink(missing_ok=True)
-
-
-def make_translated_srt(cfg, args, files):
+def make_translated_srt(cfg, args, jobs):
     target = args.translate_to
-    track_suffix = f".track{args.track}" if args.track is not None else ""
-    jobs = {}
-    failed = False
-    for path in files:
-        output = path.with_suffix(f"{track_suffix}.{target}.srt").resolve()
-        if output.exists() and not args.overwrite:
-            print(f"Пропускаю {path.name}: уже есть {output.name} (--overwrite, чтобы пересоздать)")
-        elif output in jobs and jobs[output].resolve() != path.resolve():
-            print(f"Ошибка: {path} и {jobs[output]} имеют одинаковый путь результата {output}")
-            failed = True
-        else:
-            jobs[output] = path
-    if not jobs:
-        return int(failed)
-
+    done = skipped = 0
     settings = cfg.get("translation", {})
     server = PROJECT_DIR / settings.get("server", ASSETS_DIR / "llama-b13006-cuda" / "llama-server.exe")
     weights = PROJECT_DIR / settings.get("model", ASSETS_DIR / "models" / MODEL_NAME)
     for path in (server, weights):
         if not path.is_file():
-            print(f"Ошибка: не найден {path}. Укажи пути в разделе translation файла config.json.")
-            return 1
+            raise RuntimeError(f"Не найден {path}. Укажи пути в разделе translation файла config.json.")
     gpu_layers = 0 if cfg["device"] == "cpu" else settings.get("gpu_layers", "auto")
 
     recognized = []
     model, device = load_model(cfg, model_gpu=args.model or cfg["model_srt_gpu"],
                                model_cpu=args.model or cfg["model_srt_cpu"])
     try:
-        for i, (output, path) in enumerate(jobs.items(), start=1):
-            print(f"\n[{i}/{len(jobs)}] Распознаю {path.name} ({device.upper()})")
+        for i, (path, output) in enumerate(jobs, start=1):
+            print(f"\n[{i}/{len(jobs)}] Распознаю {path} ({device.upper()})")
             try:
                 words, duration = recognize_file(model, device, cfg, path, args.track)
                 phrases = build_phrases(words, duration)
@@ -159,12 +130,11 @@ def make_translated_srt(cfg, args, files):
                 recognized.append((output, phrases, duration))
             except Exception as error:  # Продолжаем обработку следующих файлов.
                 print(f"\nОшибка: {path}: {error}")
-                failed = True
     finally:
         # Whisper и Hy-MT3 7B занимают общую видеопамять по очереди.
         model.model.unload_model()
     if not recognized:
-        return 1
+        return done, skipped
 
     print(f"\nЗагружаю {weights.stem}…")
     with TemporaryFile() as log:
@@ -175,11 +145,15 @@ def make_translated_srt(cfg, args, files):
                     started = time.monotonic()
                     try:
                         cues = translate_cues(endpoint, phrases, target, duration)
-                        save_translation(cues, output, args.overwrite)
+                        write_srt_atomic(cues, output, args.overwrite)
+                    except FileExistsError:
+                        print(f"Пропускаю: уже есть {output}")
+                        skipped += 1
+                        continue
                     except (OSError, RuntimeError, http.client.HTTPException, ValueError, KeyError) as error:
                         print(f"\nОшибка: {output}: {error}")
-                        failed = True
                         continue
+                    done += 1
                     elapsed = time.monotonic() - started
                     fast = sum(len(text) > READING_SPEED * (end - start) for start, end, text in cues)
                     print(f"Готово: {output} — {len(cues)} субтитров, перевод за {elapsed:.1f} с")
@@ -189,5 +163,4 @@ def make_translated_srt(cfg, args, files):
             print(f"Ошибка: {error}")
             log.seek(max(0, log.seek(0, 2) - 4000))
             print(log.read().decode("utf-8", errors="replace").strip())
-            return 1
-    return int(failed)
+    return done, skipped
