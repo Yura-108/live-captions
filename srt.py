@@ -130,6 +130,18 @@ def transcribe_file(model, device, cfg, path, track=None, out_path=None, overwri
         log(f"Пропускаю {path.name}: уже есть {out_path.name} (--overwrite, чтобы пересоздать)")
         return None
 
+    t0 = time.monotonic()
+    words, duration = recognize_file(model, device, cfg, path, track, log)
+    cues = build_cues(words)
+    write_srt(cues, out_path)
+    took = time.monotonic() - t0
+    log(f"Готово: {out_path} — {len(cues)} субтитров, {duration / 60:.1f} мин видео за {took / 60:.1f} мин")
+    return out_path
+
+
+def recognize_file(model, device, cfg, path, track=None, log=print):
+    """Возвращает слова с таймкодами и длительность исходной дорожки."""
+    lang = cfg["language"] or None
     tracks = list_audio_tracks(path)
     if track is None:
         track = pick_track(path, lang)
@@ -139,7 +151,6 @@ def transcribe_file(model, device, cfg, path, track=None, out_path=None, overwri
             log(f"  {'→' if i == track else ' '} {i}: {tl} {title} ({ch} кан.)")
         log("  (другую дорожку можно выбрать через --track N)")
 
-    t0 = time.monotonic()
     audio = decode_audio(path, track, log)
     duration = len(audio) / SAMPLE_RATE
 
@@ -167,8 +178,4 @@ def transcribe_file(model, device, cfg, path, track=None, out_path=None, overwri
         _progress("Распознаю    ", seg.end / duration, f"(×{speed:.0f} быстрее реального времени)")
     _progress("Распознаю    ", 1.0, end=True)
 
-    cues = build_cues(words)
-    write_srt(cues, out_path)
-    took = time.monotonic() - t0
-    log(f"Готово: {out_path} — {len(cues)} субтитров, {duration / 60:.1f} мин видео за {took / 60:.1f} мин")
-    return out_path
+    return words, duration

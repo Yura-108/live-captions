@@ -13,4 +13,6 @@ if "%~1"=="" (
     exit /b 1
 )
 .venv\Scripts\python.exe main.py --srt %*
+set "srt_exit_code=%errorlevel%"
 pause
+exit /b %srt_exit_code%

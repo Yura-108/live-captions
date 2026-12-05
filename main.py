@@ -35,12 +35,17 @@ def _media_files(paths):
 
 
 def make_srt(cfg, args):
+    files = list(_media_files(args.srt))
+    if not files:
+        return 1 if args.translate_to else None
+    if args.translate_to:
+        from srt_translation import make_translated_srt
+
+        return make_translated_srt(cfg, args, files)
+
     from asr import load_model
     from srt import transcribe_file
 
-    files = list(_media_files(args.srt))
-    if not files:
-        return
     model, device = load_model(cfg, model_gpu=args.model or cfg["model_srt_gpu"],
                                model_cpu=args.model or cfg["model_srt_cpu"])
     print(f"Модель готова, устройство: {device.upper()}")
@@ -70,7 +75,17 @@ def main():
     parser.add_argument("--srt", nargs="+", metavar="ФАЙЛ", help="создать .srt для видео/аудио файлов или папок")
     parser.add_argument("--track", type=int, help="номер звуковой дорожки для --srt")
     parser.add_argument("--overwrite", action="store_true", help="пересоздать уже существующие .srt")
+    parser.add_argument("--translate-to", choices=["ru", "en"], help="перевести субтитры в режиме --srt")
+    parser.add_argument("--source-lang", choices=["ru", "en"], help="язык речи при переводе")
     args = parser.parse_args()
+    if args.translate_to and (not args.srt or args.list_devices or args.file):
+        parser.error("--translate-to используется только с --srt")
+    if args.source_lang and not args.translate_to:
+        parser.error("--source-lang требует --translate-to")
+    if args.translate_to and args.source_lang == args.translate_to:
+        parser.error("Языки речи и перевода должны различаться")
+    if args.translate_to and args.track is not None and args.track < 0:
+        parser.error("Номер звуковой дорожки должен быть неотрицательным")
 
     sys.stdout.reconfigure(encoding="utf-8")
     if args.list_devices:
@@ -82,8 +97,9 @@ def main():
     if args.device:
         cfg["device"] = args.device
     if args.srt:
-        make_srt(cfg, args)
-        return
+        if args.translate_to:
+            cfg["language"] = args.source_lang or ("en" if args.translate_to == "ru" else "ru")
+        return make_srt(cfg, args)
     if args.model:
         cfg["model_gpu"] = cfg["model_cpu"] = args.model
 
@@ -132,4 +148,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -3,82 +3,29 @@
 import argparse
 import http.client
 import json
-import socket
-import subprocess
+import sys
 import time
-from contextlib import closing
 from pathlib import Path
 
-HOST = "127.0.0.1"
-TARGET_LANGUAGES = {"en": "English", "ru": "Russian"}
+# Поддерживает запуск файла напрямую из PowerShell.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from translation import translate, translation_server  # noqa: E402
+
 MODEL_FILES = ("Hy-MT3-1.8B-Q4_K_M.gguf", "Hy-MT3-7B-Q4_K_M.gguf")
 CASES_PATH = Path(__file__).with_name("translation_cases.json")
-DECODING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05,
-            "max_tokens": 256, "seed": 42}
-
-
-def get_local_port():
-    with socket.socket() as listener:
-        listener.bind((HOST, 0))
-        return listener.getsockname()[1]
-
-
-def wait_for_model(server, port, log_path):
-    deadline = time.monotonic() + 180
-    while server.poll() is None and time.monotonic() < deadline:
-        with closing(http.client.HTTPConnection(HOST, port, timeout=1)) as connection:
-            try:
-                connection.request("GET", "/health")
-                if connection.getresponse().status == 200 and server.poll() is None:
-                    return
-            except (OSError, http.client.HTTPException):
-                pass
-        time.sleep(0.25)
-    raise RuntimeError(f"Модель не запустилась. Журнал: {log_path}")
-
-
-def translate(port, case):
-    target = TARGET_LANGUAGES[case["target"]]
-    prompt = (
-        f"[Background Information]\n{case['context']}\n\n"
-        f"Translate the [Source Text] into {target} using the background information. "
-        f"Return only the translation of the [Source Text].\n\n[Source Text]\n{case['source']}"
-    )
-    body = {**DECODING, "messages": [{"role": "user", "content": prompt}]}
-    started = time.monotonic()
-    with closing(http.client.HTTPConnection(HOST, port, timeout=300)) as connection:
-        connection.request("POST", "/v1/chat/completions", json.dumps(body).encode("utf-8"),
-                           headers={"Content-Type": "application/json"})
-        response = connection.getresponse()
-        payload = response.read().decode("utf-8")
-        if response.status != 200:
-            raise RuntimeError(f"{case['id']}: HTTP {response.status}\n{payload}")
-
-    choice = json.loads(payload)["choices"][0]
-    return {
-        "text": (choice["message"]["content"] or "").strip(),
-        "finish_reason": choice.get("finish_reason"),
-        "seconds": time.monotonic() - started,
-    }
 
 
 def run_model(executable, model, cases, gpu_layers, log_path):
-    port = get_local_port()
-    command = [str(executable), "--model", str(model), "--host", HOST, "--port", str(port),
-               "--ctx-size", "2048", "--parallel", "1", "--gpu-layers", gpu_layers, "--offline"]
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with log_path.open("xb") as log:
-        with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, creationflags=flags) as server:
-            try:
-                wait_for_model(server, port, log_path)
-                results = {}
-                for case in cases:
-                    print(f"{model.stem} · {case['id']}", flush=True)
-                    results[case["id"]] = translate(port, case)
-                return results
-            finally:
-                if server.poll() is None:
-                    server.kill()
+        with translation_server(executable, model, gpu_layers, log) as endpoint:
+            results = {}
+            for case in cases:
+                print(f"{model.stem} · {case['id']}", flush=True)
+                started = time.monotonic()
+                text, finish = translate(endpoint, case["source"], case["context"], case["target"])
+                results[case["id"]] = {"text": text, "finish_reason": finish,
+                                       "seconds": time.monotonic() - started}
+            return results
 
 
 def write_report(report, cases, results, failures, gpu_layers):
