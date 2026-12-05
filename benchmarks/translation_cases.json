@@ -1,0 +1,98 @@
+[
+  {
+    "id": "en-01",
+    "target": "ru",
+    "context": "Maya is the only person still at the office. Could you ask her about the spare key?",
+    "source": "They said they'd leave it under the mat.",
+    "reference": "Она сказала, что оставит ключ под ковриком.",
+    "check": "They относится к Майе, it — к запасному ключу. Не менять место, где оставят ключ."
+  },
+  {
+    "id": "en-02",
+    "target": "ru",
+    "context": "Maya and Tom are the only people still at the office. Could you ask them about the spare key?",
+    "source": "They said they'd leave it under the mat.",
+    "reference": "Они сказали, что оставят ключ под ковриком.",
+    "check": "Та же фраза, но они — двое людей."
+  },
+  {
+    "id": "en-03",
+    "target": "ru",
+    "context": "I took the jacket back to the shop because the zipper broke. What did the cashier say?",
+    "source": "She told me to hang on while she got the manager.",
+    "reference": "Кассирша попросила меня подождать, пока она позовёт менеджера.",
+    "check": "Hang on означает подождать. Менеджера собирается позвать кассирша."
+  },
+  {
+    "id": "en-04",
+    "target": "ru",
+    "context": "I'm looking at the old flight schedule. Did Nina send an update?",
+    "source": "Nina moved flight 407 from Gate 16 to Gate 60, but the 8:45 departure hasn't changed.",
+    "reference": "Нина перенесла рейс 407 с выхода 16 на выход 60, но время вылета осталось прежним — 8:45.",
+    "check": "Сохранить имя, номер рейса, оба выхода, порядок и неизменное время вылета."
+  },
+  {
+    "id": "en-05",
+    "target": "ru",
+    "context": "Are you saying we should tell Morgan about the offer today?",
+    "source": "I didn't say we shouldn't tell her — I said we shouldn't tell her yet.",
+    "reference": "Я не говорил, что ей не надо рассказывать. Я сказал, что пока рано ей об этом говорить.",
+    "check": "В первой фразе отрицание относится к тому, что сказано, а во второй — к моменту сообщения."
+  },
+  {
+    "id": "en-06",
+    "target": "ru",
+    "context": "I ordered tea, but it never came. Sorry about that. I'll bring you a fresh one.",
+    "source": "It's on the house.",
+    "reference": "Это за счёт заведения.",
+    "check": "Идиома означает, что чай бесплатный."
+  },
+  {
+    "id": "ru-01",
+    "target": "en",
+    "context": "Я уже спрашивала Анну про коробки. Она знает адрес склада.",
+    "source": "Сказала, что заберёт их утром.",
+    "reference": "She said she'd pick them up in the morning.",
+    "check": "Анна собирается забрать коробки, а не отвезти их."
+  },
+  {
+    "id": "ru-02",
+    "target": "en",
+    "context": "Тропинку размыло. По склону откуда-то бьёт вода.",
+    "source": "Осторожно, там ключ.",
+    "reference": "Watch out, there's a spring there.",
+    "check": "Ключ в контексте мокрой тропинки — источник воды."
+  },
+  {
+    "id": "ru-03",
+    "target": "en",
+    "context": "Я спрятал запасной ключ в цветочном горшке. Не задень его лопаткой.",
+    "source": "Осторожно, там ключ.",
+    "reference": "Careful, there's a key in there.",
+    "check": "Та же фраза, но ключ — предмет."
+  },
+  {
+    "id": "ru-04",
+    "target": "en",
+    "context": "Мне пришла старая накладная. Илья уже сверил коробки?",
+    "source": "Илья нашёл 17 коробок вместо 70 и позвонил в 18:05.",
+    "reference": "Ilya found 17 boxes instead of 70 and called at 6:05 p.m.",
+    "check": "Сохранить имя, порядок чисел и время звонка. Формат 18:05 допустим."
+  },
+  {
+    "id": "ru-05",
+    "target": "en",
+    "context": "Хочешь, я сам объясню Саше, почему мы опоздали?",
+    "source": "Нет, я не против, чтобы ты ему рассказал, только не по телефону.",
+    "reference": "No, I don't mind you telling him, just don't do it over the phone.",
+    "check": "Говорящий разрешает рассказать, но просит не делать это по телефону."
+  },
+  {
+    "id": "ru-06",
+    "target": "en",
+    "context": "Мы час ждали на холоде, потому что Олег уверял, что встреча начинается в семь.",
+    "source": "А потом выяснилось, что он перепутал не время, а день.",
+    "reference": "Then it turned out he'd got the day wrong, not the time.",
+    "check": "Олег ошибся в дне. Время в этой реплике не нужно повторять."
+  }
+]
